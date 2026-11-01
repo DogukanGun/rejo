@@ -1,0 +1,114 @@
+# Production stack on one VM. Only Caddy publishes ports (80/443); everything else is on the private network.
+name: rejo
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: rejo
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: rejo
+    volumes: [pgdata:/var/lib/postgresql/data]
+    shm_size: 512mb
+    command: ["postgres", "-c", "shared_buffers=768MB", "-c", "effective_cache_size=2GB", "-c", "work_mem=16MB", "-c", "max_connections=150"]
+    healthcheck: {test: ["CMD-SHELL", "pg_isready -U rejo"], interval: 5s, retries: 30}
+
+  api: &py
+    image: rejo-python:latest
+    build: {context: .., dockerfile: deploy/Dockerfile.python}
+    restart: unless-stopped
+    env_file: .env.prod
+    environment: &pyenv
+      DATABASE_URL: postgresql+asyncpg://rejo:${DB_PASSWORD}@db:5432/rejo
+      AUTH_REQUIRED: "true"
+      APP_URL: https://app.investrejo.com
+      COLLAB_URL: wss://app.investrejo.com/collab
+      SITE_URL: https://investrejo.com
+      DOMAIN: investrejo.com
+      PUBLIC_HOOK_URL: https://app.investrejo.com/hooks   # WebSub: the api answers hubs, feeds subscribes
+      RESEARCH_SEPARATE: "true"   # supply research runs in the `research` service, not inside realtime
+    volumes: [rejo_data:/app/data]
+    depends_on: {db: {condition: service_healthy}}
+    command: ["sh", "-c", "alembic upgrade head && uvicorn rejo.api.app:app --host 0.0.0.0 --port 8000 --proxy-headers --forwarded-allow-ips '*'"]
+    healthcheck: {test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8000/health"], interval: 30s, retries: 5}
+
+  realtime:
+    <<: *py
+    command: ["python", "-m", "rejo.realtime"]
+    healthcheck: {disable: true}
+    depends_on: {api: {condition: service_healthy}}
+
+  # Supply research in its own process: its PDF parsing is CPU-bound and would otherwise stall extraction in realtime.
+  research:
+    <<: *py
+    command: ["python", "-m", "rejo.realtime", "--supply-only"]
+    environment: {<<: *pyenv, DB_POOL_SIZE: "30", DB_MAX_OVERFLOW: "10"}   # one session per company in flight
+    healthcheck: {disable: true}
+    depends_on: {api: {condition: service_healthy}}
+
+  worker:
+    <<: *py
+    command: ["python", "-m", "rejo.worker", "--steps", "fetch"]
+    environment: {<<: *pyenv, FEED_POLLER: "true"}   # sources are polled live by `feeds`; the worker sweeps X only
+    healthcheck: {disable: true}
+    depends_on: {api: {condition: service_healthy}}
+
+  # Free live ingestion: every source on its own cadence with conditional GET, SEC latest filings every minute,
+  # WebSub pushes (via /hooks/websub on the app domain), and the Bluesky Jetstream.
+  feeds:
+    <<: *py
+    command: ["python", "-m", "rejo.feeds"]
+    environment: {<<: *pyenv, FEED_POLLER: "true"}
+    mem_limit: 384m
+    healthcheck: {disable: true}
+    depends_on: {api: {condition: service_healthy}}
+
+  # The paid X push stream (twitterapi.io). Turn on with TWITTERAPI_KEY in .env.prod and `--profile xstream`;
+  # while it is not listening, the worker keeps polling X within X_DAILY_BUDGET_USD.
+  xstream:
+    <<: *py
+    command: ["python", "-m", "rejo.stream.x_stream", "listen"]
+    profiles: ["xstream"]
+    healthcheck: {disable: true}
+    depends_on: {api: {condition: service_healthy}}
+
+  app:
+    image: rejo-app:latest
+    build: {context: .., dockerfile: deploy/Dockerfile.app}
+    restart: unless-stopped
+    environment:
+      API_INTERNAL_URL: http://api:8000
+      AUTH_REQUIRED: "true"
+      NEXT_PUBLIC_SITE_URL: https://investrejo.com
+    depends_on: {api: {condition: service_healthy}}
+
+  collab:
+    image: rejo-collab:latest
+    build: {context: .., dockerfile: deploy/Dockerfile.collab}
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql://rejo:${DB_PASSWORD}@db:5432/rejo
+      COLLAB_SECRET: ${COLLAB_SECRET}
+    mem_limit: 256m
+    depends_on: {db: {condition: service_healthy}}
+
+  caddy:
+    image: caddy:2.8
+    restart: unless-stopped
+    ports: ["80:80", "443:443", "443:443/udp"]
+    environment:
+      ACME_EMAIL: ${ACME_EMAIL:-}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ../site/out:/srv/site:ro
+      - caddy_data:/data
+      - caddy_config:/config
+      - caddy_logs:/var/log/caddy
+    depends_on: [app, collab]
+
+volumes:
+  pgdata:
+  rejo_data:
+  caddy_data:
+  caddy_config:
+  caddy_logs:

@@ -1,0 +1,182 @@
+@import "tailwindcss";
+
+/* rejo design system: editorial research.
+   Warm paper, ink type, one vermilion accent. Serif headlines, sans interface, mono receipts.
+   Structure comes from rules (hairlines and ink bars), not boxes and shadows. Light by default, dark = deep ink. */
+
+:root {
+  color-scheme: light;
+  --bg: #f6f1e7;            /* paper */
+  --panel: #fbf8f2;         /* page card */
+  --panel-2: #efe9dd;       /* recessed */
+  --panel-3: #e6dfd0;
+  --line: #e0d8c8;          /* hairline */
+  --line-2: #cfc5b2;        /* rule */
+  --line-3: #a89e8a;        /* strong rule */
+  --fg: #161412;            /* ink */
+  --fg-2: #4a443c;
+  --muted: #7a7266;
+  --accent: #d4401c;        /* vermilion */
+  --accent-hover: #b8350f;
+  --accent-ink: #a8300f;
+  --accent-soft: #f7e1d6;
+  --accent-line: #e9a58f;
+  --sel: #f3e3d3;
+  --hover: #f1ebdf;
+  --focus: #d4401c55;
+
+  --up: #1f7a4d; --up-wash: #e4efe4; --down: #b3261e; --down-wash: #f6e1dc;
+
+  /* decision: ordinal, vermilion -> ochre -> greys */
+  --d-act: #d4401c; --d-inv: #c98a2b; --d-mon: #b9b0a0; --d-dis: #e0d8c8;
+  --good: #1f7a4d; --warn: #b7791f; --serious: #c65a1e; --critical: #b3261e;
+  /* categorical, muted print inks */
+  --s1: #2f5d7c; --s2: #d4401c; --s3: #3f7d5a; --s4: #c98a2b; --s5: #8a4f7d; --s6: #6b7b2c; --s7: #5a5f8f; --s8: #a33b3b;
+  --grid: #e8e1d3;
+  --heat-low: #f6efe3; --heat-high: #a8300f;
+  /* GICS sectors */
+  --sec-it: #2f5d7c; --sec-comm: #5a5f8f; --sec-disc: #a64d6d; --sec-staples: #6b7b2c; --sec-health: #2c7a78;
+  --sec-fin: #1f5c45; --sec-ind: #8a6a3c; --sec-energy: #c65a1e; --sec-mat: #a8862f; --sec-util: #c9a227; --sec-re: #7d7468;
+  --map-bg: #2a2622;
+  --shadow-1: none;
+  --shadow-2: 0 1px 0 rgba(22, 20, 18, .04), 0 10px 30px rgba(60, 40, 20, .12);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #121212; --panel: #1a1a19; --panel-2: #212120; --panel-3: #2a2a28;
+  --line: #2c2b28; --line-2: #3a3834; --line-3: #57534c;
+  --fg: #ece6da; --fg-2: #bdb5a7; --muted: #8c857a;
+  --accent: #ff6a3d; --accent-hover: #ff8259; --accent-ink: #ff8a62; --accent-soft: #3a1d14; --accent-line: #7a3420;
+  --sel: #2e211a; --hover: #232220; --focus: #ff6a3d66;
+  --up: #4fbf85; --up-wash: #13261b; --down: #ff6b5e; --down-wash: #2b1512;
+  --d-act: #ff6a3d; --d-inv: #e0a640; --d-mon: #57534c; --d-dis: #2c2b28;
+  --good: #4fbf85; --warn: #e0a640; --serious: #f08a4b; --critical: #ff6b5e;
+  --s1: #6c9ec2; --s2: #ff6a3d; --s3: #6fb98d; --s4: #e0a640; --s5: #c58bb7; --s6: #a5b55a; --s7: #9499c8; --s8: #e07070;
+  --grid: #262523;
+  --heat-low: #1e1c1a; --heat-high: #ff7a4d;
+  --sec-it: #6c9ec2; --sec-comm: #9499c8; --sec-disc: #d27e9d; --sec-staples: #a5b55a; --sec-health: #5fb3b0;
+  --sec-fin: #5aa383; --sec-ind: #c4a06e; --sec-energy: #f08a4b; --sec-mat: #d2b25c; --sec-util: #e6c45a; --sec-re: #a69d90;
+  --map-bg: #0e0e0d;
+  --shadow-2: 0 10px 34px rgba(0, 0, 0, .5);
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-panel: var(--panel);
+  --color-panel-2: var(--panel-2);
+  --color-panel-3: var(--panel-3);
+  --color-line: var(--line);
+  --color-line-2: var(--line-2);
+  --color-line-3: var(--line-3);
+  --color-fg: var(--fg);
+  --color-fg-2: var(--fg-2);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-line: var(--accent-line);
+  --color-sel: var(--sel);
+  --color-hover: var(--hover);
+  --color-up: var(--up);
+  --color-down: var(--down);
+  --font-sans: var(--font-inter);
+  --font-serif: var(--font-serif-display);
+  --font-mono: var(--font-jet);
+}
+
+@theme {
+  /* type scale (print-like, tight) */
+  --text-2xs: 11px;   --text-2xs--line-height: 1.4;
+  --text-xs: 12px;    --text-xs--line-height: 1.45;
+  --text-sm: 13px;    --text-sm--line-height: 1.5;
+  --text-base: 14px;  --text-base--line-height: 1.55;
+  --text-md: 15.5px;  --text-md--line-height: 1.55;
+  --text-lg: 18px;    --text-lg--line-height: 1.35;
+  --text-xl: 22px;    --text-xl--line-height: 1.2;
+  --text-2xl: 28px;   --text-2xl--line-height: 1.12;
+  --text-3xl: 38px;   --text-3xl--line-height: 1.05;
+  /* square, print radii */
+  --radius-xs: 1px; --radius-sm: 2px; --radius-md: 3px; --radius-lg: 4px; --radius-xl: 6px; --radius-2xl: 8px;
+}
+
+html, body { height: 100%; }
+body {
+  background: var(--bg); color: var(--fg);
+  font-size: 14px; line-height: 1.55;
+  -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
+  font-feature-settings: "cv11", "ss01";
+}
+.num { font-variant-numeric: tabular-nums; }
+.mono { font-family: var(--font-jet), ui-monospace, monospace; font-size: .92em; letter-spacing: -.01em; }
+h1, h2, h3 { letter-spacing: -0.01em; }
+::selection { background: var(--accent-soft); }
+*:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 2px; }
+
+/* typographic roles */
+.headline { font-family: var(--font-serif-display), Georgia, serif; font-weight: 400; letter-spacing: -.012em; color: var(--fg); line-height: 1.08; }
+.headline em, .headline i { font-style: italic; color: var(--accent-ink); }
+.kicker { font-size: 10.5px; letter-spacing: .13em; text-transform: uppercase; font-weight: 700; color: var(--accent-ink); }
+.kicker.quiet { color: var(--muted); }
+.dek { font-family: var(--font-serif-display), Georgia, serif; font-size: 18px; line-height: 1.35; color: var(--fg-2); }
+.reading { font-size: 15.5px; line-height: 1.7; max-width: 70ch; }
+.rule-top { border-top: 2px solid var(--fg); }
+
+/* inline receipt [C123]: mono superscript tag */
+.receipt {
+  display: inline-flex; align-items: center; height: 16px; padding: 0 4px; margin: 0 1px;
+  border: 1px solid var(--accent-line); border-radius: 2px; background: transparent;
+  color: var(--accent-ink); font-family: var(--font-jet), ui-monospace, monospace; font-size: 10px; font-weight: 600;
+  vertical-align: 2px; cursor: pointer; line-height: 1;
+}
+.receipt:hover, .receipt.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+.row-flash { animation: flash 2.4s ease-out; }
+@keyframes flash { 0% { background: color-mix(in srgb, var(--accent) 16%, transparent); } 100% { background: transparent; } }
+
+/* loader: a thin ink rule that sweeps */
+.loader { position: relative; display: inline-block; width: 34px; height: 2px; background: var(--line-2); overflow: hidden; vertical-align: middle; }
+.loader::after { content: ""; position: absolute; inset: 0; width: 40%; background: var(--accent); animation: sweep 1s infinite ease-in-out; }
+@keyframes sweep { 0% { transform: translateX(-100%); } 100% { transform: translateX(260%); } }
+
+mark.quote { background: color-mix(in srgb, var(--accent) 14%, transparent); color: inherit; border-bottom: 2px solid var(--accent); padding: 0 1px; }
+mark.quote-faint { background: color-mix(in srgb, var(--accent) 6%, transparent); color: inherit; border-bottom: 1px dashed var(--line-3); }
+
+/* cards are pages on the desk: hairline, square, no shadow */
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 3px; }
+.card-hover { transition: border-color .15s, background .15s; }
+.card-hover:hover { border-color: var(--line-3); background: color-mix(in srgb, var(--panel) 70%, var(--bg)); }
+.logo-tile { background: #fff; border: 1px solid var(--line); overflow: hidden; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.logo-tile img { width: 82%; height: 82%; object-fit: contain; }
+
+/* masthead nav */
+.mast-link { position: relative; padding: 0 2px; height: 100%; display: inline-flex; align-items: center; font-size: 13.5px; color: var(--fg-2); }
+.mast-link:hover { color: var(--fg); }
+.mast-link.on { color: var(--fg); font-weight: 600; }
+.mast-link.on::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 3px; background: var(--accent); }
+
+/* tables read like print: hairline rows, small-caps headers */
+table thead th { font-weight: 600; }
+
+/* Thesis documents (Tiptap): structured blocks, citations, comment highlights, colleagues' carets. */
+.doc-body { outline: none; min-height: 50vh; }
+.doc-body.reading { max-width: none; }   /* the document fills its column; the column itself is capped at ~920px */
+.doc-body h1 { font-family: var(--font-serif, Georgia, serif); font-size: 34px; line-height: 1.1; margin: 0 0 .6em; }
+.doc-body h2 { font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--fg-2);
+  border-top: 2px solid var(--fg); padding-top: .4em; margin: 1.6em 0 .5em; }
+.doc-body p { margin: .4em 0; }
+.doc-body ul { list-style: disc; padding-left: 1.3em; }
+.doc-body ol { list-style: decimal; padding-left: 1.3em; }
+.doc-body .doc-cite { cursor: pointer; }
+.doc-body .doc-pillar, .doc-body .doc-kill, .doc-body .doc-outcome { margin: .45em 0; padding: .45em .7em; border-left: 3px solid var(--line-3); background: var(--panel); }
+.doc-body .doc-pillar { border-left-color: var(--accent); }
+.doc-body .doc-pillar::before { content: "Pillar · " attr(data-p); font-size: 10px; font-weight: 700; letter-spacing: .08em; color: var(--accent-ink); display: block; }
+.doc-body .doc-kill { border-left-color: var(--down); }
+.doc-body .doc-kill::before { content: "Kill fact · " attr(data-effect); font-size: 10px; font-weight: 700; letter-spacing: .08em; color: var(--down); display: block; }
+.doc-body .doc-outcome { border-left-color: var(--fg); }
+.doc-body .doc-outcome::before { content: "Outcome · by " attr(data-by); font-size: 10px; font-weight: 700; letter-spacing: .08em; color: var(--fg-2); display: block; }
+.doc-comment { background: color-mix(in srgb, var(--accent) 16%, transparent); border-bottom: 2px solid color-mix(in srgb, var(--accent) 55%, transparent); cursor: pointer; }
+.doc-comment.is-active { background: color-mix(in srgb, var(--accent) 32%, transparent); }
+.collaboration-carets__caret { position: relative; margin: 0 -1px; border-left: 1px solid; border-right: 1px solid; word-break: normal; pointer-events: none; }
+.collaboration-carets__label { position: absolute; top: -1.4em; left: -1px; font-size: 10px; font-weight: 650; line-height: normal; white-space: nowrap;
+  color: #fff; padding: 0 .3em; border-radius: 2px 2px 2px 0; user-select: none; }

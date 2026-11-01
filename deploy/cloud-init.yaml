@@ -1,0 +1,18 @@
+#cloud-config
+package_update: true
+package_upgrade: true
+packages: [docker.io, docker-compose-v2, rsync, unattended-upgrades, ufw, fail2ban]
+swap:
+  filename: /swapfile
+  size: 4G
+runcmd:
+  - usermod -aG docker rejo
+  - systemctl enable --now docker
+  - ufw default deny incoming
+  - ufw allow 22/tcp
+  - ufw allow 80/tcp
+  - ufw allow 443
+  - ufw --force enable
+  - mkdir -p /opt/rejo && chown rejo:rejo /opt/rejo
+  - install -d -o rejo -g rejo /var/backups/rejo && install -o rejo -g rejo -m 644 /dev/null /var/log/rejo-backup.log
+  - echo "15 3 * * * rejo /opt/rejo/deploy/backup.sh >> /var/log/rejo-backup.log 2>&1" > /etc/cron.d/rejo-backup

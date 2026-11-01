@@ -1,0 +1,24 @@
+{
+  "name": "rejo-collab",
+  "private": true,
+  "type": "module",
+  "description": "Real-time co-editing of thesis documents (Hocuspocus + Yjs), stored in rejo's Postgres.",
+  "scripts": {
+    "build": "esbuild src/server.ts --bundle --platform=node --format=esm --target=node22 --outfile=dist/server.mjs --packages=external",
+    "start": "node dist/server.mjs",
+    "test": "node --test test/*.test.mjs"
+  },
+  "dependencies": {
+    "@hocuspocus/server": "4.7.0",
+    "@tiptap/core": "3.31.4",
+    "@tiptap/pm": "3.31.4",
+    "@tiptap/starter-kit": "3.31.4",
+    "@tiptap/y-tiptap": "3.0.9",
+    "pg": "8.23.1",
+    "yjs": "13.6.33"
+  },
+  "devDependencies": {
+    "@hocuspocus/provider": "4.7.0",
+    "esbuild": "0.28.2"
+  }
+}

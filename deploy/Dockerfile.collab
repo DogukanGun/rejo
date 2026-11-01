@@ -1,0 +1,19 @@
+# The collab server (Hocuspocus + Yjs): real-time co-editing of thesis documents. Shares the document schema with
+# the web app (web/lib/thesis-doc), so both sides map Yjs updates onto the same nodes.
+FROM node:24-slim AS build
+WORKDIR /app/collab
+COPY collab/package.json collab/package-lock.json ./
+RUN npm ci
+COPY collab/src ./src
+COPY web/lib/thesis-doc /app/web/lib/thesis-doc
+RUN npx esbuild src/server.ts --bundle --platform=node --format=esm --target=node22 --outfile=dist/server.mjs --packages=external \
+ && npm prune --omit=dev
+
+FROM node:24-slim
+WORKDIR /app
+ENV NODE_ENV=production COLLAB_HOST=0.0.0.0 COLLAB_PORT=1234
+COPY --from=build /app/collab/node_modules ./node_modules
+COPY --from=build /app/collab/dist ./dist
+COPY collab/package.json ./
+USER node
+CMD ["node", "dist/server.mjs"]

@@ -1,0 +1,19 @@
+.venv/
+__pycache__/
+*.pyc
+.env
+data/
+node_modules/
+.next/
+deploy/.env.prod
+deploy/.backup-sas
+marketing/reel/node_modules/
+marketing/out/.work/
+
+# never public: the reach list (names and contacts of prospects), outreach drafts, reel media
+marketing/
+# build output and large media
+site/out/
+collab/dist/
+*.tsbuildinfo
+docs/hackathon/*.mp4

@@ -1,0 +1,11 @@
+2.8s  1. Blockchain & intents page: dependency map (Solana)
+7.3s  2. All chains
+15.2s     back to Solana
+18.6s  3. Click the line Kamino → JitoSOL (collateral): connection panel
+29.3s  4. Click Pyth: what depends on it, and 'If Pyth breaks…'
+43.4s  5. Theses tab: theses on blockchain assets with on-chain kill facts
+56.3s  6. Open the Pyth thesis: claim, cited evidence
+75.5s     kill facts & events
+83.6s  7. Strategy linked to the thesis
+92.1s  8. Intents: buy SOL, pay with USDC on Base, compare public vs confidential (live Aurora dry quotes)
+116.8s     [record the real trade yourself here: Propose → Approve & pay in MetaMask → timeline → Delivered]

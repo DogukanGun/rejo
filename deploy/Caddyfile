@@ -1,0 +1,86 @@
+{
+	email {$ACME_EMAIL:admin@investrejo.com}
+}
+
+(security) {
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		-Server
+	}
+	encode zstd gzip
+}
+
+# The public site (static export from site/out).
+investrejo.com {
+	import security
+	header Content-Security-Policy "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; font-src 'self' data:; connect-src 'self' https://app.investrejo.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self' https://app.investrejo.com"
+	@og path */opengraph-image /opengraph-image
+	header @og Content-Type "image/png"
+	@static path /_next/static/* /fonts/* *.woff2 *.png *.jpg *.svg *.webp *.ico
+	header @static Cache-Control "public, max-age=31536000, immutable"
+	# Cookie-free page views: the site's access log (no IPs kept beyond the log, no cookies); the /a beacon marks views.
+	log {
+		output file /var/log/caddy/site.log {
+			roll_size 20mb
+			roll_keep 10
+			roll_keep_for 336h
+		}
+	}
+	handle /a {
+		respond 204
+	}
+	handle {
+		root * /srv/site
+		try_files {path} {path}.html {path}/index.html
+		file_server
+	}
+	handle_errors {
+		@404 expression {err.status_code} == 404
+		handle @404 {
+			root * /srv/site
+			rewrite * /404.html
+			file_server
+		}
+	}
+}
+
+www.investrejo.com {
+	redir https://investrejo.com{uri} permanent
+}
+
+# The other domains all point to the canonical one.
+investrejo.de, www.investrejo.de, investrejo.info, www.investrejo.info, investrejo.store, www.investrejo.store {
+	redir https://investrejo.com{uri} permanent
+}
+
+# The signed-in app. The API is only reachable through it (/api/* is proxied inside the app).
+app.investrejo.com {
+	import security
+	header X-Robots-Tag "noindex, nofollow"
+	# Real-time co-editing (WebSocket). Every connection carries a short-lived token the API signs.
+	handle /collab* {
+		reverse_proxy collab:1234
+	}
+	# WebSub hubs verify subscriptions and push new feed entries here (signed per subscription; returns no data).
+	handle /hooks/websub/* {
+		request_body {
+			max_size 5MB
+		}
+		reverse_proxy api:8000
+	}
+	# Resend delivery events for sales emails (Svix-signed; checked by the API).
+	handle /hooks/resend {
+		request_body {
+			max_size 1MB
+		}
+		reverse_proxy api:8000
+	}
+	handle {
+		reverse_proxy app:3000 {
+			flush_interval -1
+		}
+	}
+}

@@ -1,0 +1,22 @@
+[
+  {"id": "hbm-2027", "question": "Will HBM supply constrain NVIDIA accelerator shipments through 2027?",
+   "expect_entities": ["High Bandwidth Memory", "NVIDIA"], "min_support": 3, "layers": ["L2"]},
+  {"id": "dc-power", "question": "Is grid interconnection, not chips, now the binding constraint on US AI datacenter buildout?",
+   "expect_entities": [], "min_support": 3, "layers": ["L1", "L3"]},
+  {"id": "gas-turbines", "question": "Does AI datacenter demand justify GE Vernova's gas turbine backlog growth?",
+   "expect_entities": ["GE Vernova"], "min_support": 2, "layers": ["L1"]},
+  {"id": "gpu-rental", "question": "Are H100/B200 GPU rental prices falling fast enough to threaten neocloud economics?",
+   "expect_entities": ["GPU"], "min_support": 2, "layers": ["L3"]},
+  {"id": "hyperscaler-capex", "question": "Will hyperscaler AI capex keep growing in 2027 or plateau?",
+   "expect_entities": ["Microsoft", "Alphabet", "Amazon", "Meta Platforms"], "min_support": 3, "layers": ["L3"]},
+  {"id": "open-weights", "question": "Are Chinese open-weight models eroding frontier lab API pricing power?",
+   "expect_entities": ["DeepSeek"], "min_support": 2, "layers": ["L4"]},
+  {"id": "coding-agents", "question": "Is coding-agent adoption translating into durable revenue for AI labs?",
+   "expect_entities": ["Anthropic", "OpenAI"], "min_support": 2, "layers": ["L5"]},
+  {"id": "cowos", "question": "Is TSMC CoWoS advanced packaging capacity still the bottleneck for AI accelerators?",
+   "expect_entities": ["TSMC", "CoWoS"], "min_support": 2, "layers": ["L2"]},
+  {"id": "export-controls", "question": "How are US export controls changing AI chip demand from China?",
+   "expect_entities": [], "min_support": 2, "layers": ["L2"]},
+  {"id": "memory-cycle", "question": "Is the DRAM/NAND price upcycle driven by AI servers sustainable into 2027?",
+   "expect_entities": ["DRAM"], "min_support": 2, "layers": ["L2"]}
+]
