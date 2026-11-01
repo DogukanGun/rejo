@@ -62,7 +62,7 @@ rejo is an AI research platform for fundamental investors, already running in pr
 - **Business model:** a research subscription for funds, plus an integrator fee on executed intents (shared 60/40 with Aurora).
 
 ## Links
-- **Code:** `<public repo URL: github.com/DogukanGun/rejo-intents>`
+- **Code:** https://github.com/DogukanGun/rejo (blockchain module: `rejo/chain/`, page: `web/app/solana/`)
 - **Demo video:** `<YouTube / Loom URL>`
 - **Live demo:** https://app.investrejo.com/solana (invite-only; judges' access: `<invite link or demo login>`)
 - **Presentation:** `<deck URL (Google Slides / PDF)>`
