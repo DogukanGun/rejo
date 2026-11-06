@@ -233,6 +233,7 @@ class IntentIn(BaseModel):
     confidential: bool = False
     pay_with: str | None = None            # Aurora asset id to pay a buy with (any chain); default USDC on Solana
     refund_to: str | None = Field(default=None, max_length=120)   # the user's address on the paying chain
+    refund_test: bool = False              # 0.01% slippage: a real intent the market can't fill, refunded to the payer
 
 
 class WalletIn(BaseModel):
@@ -269,8 +270,8 @@ async def new_intent(body: IntentIn, s: AsyncSession = Depends(get_session)):
         raise HTTPException(404)
     try:
         it = await trade.propose(s, user_id=uid(), node=node, side=body.side, amount_usd=body.amount_usd, wallet=body.wallet,
-                                 reason=body.reason or "Manual", confidential=body.confidential, pay_with=body.pay_with,
-                                 refund_to=body.refund_to)
+                                 reason=body.reason or ("Refund test" if body.refund_test else "Manual"), confidential=body.confidential,
+                                 pay_with=body.pay_with, refund_to=body.refund_to, refund_test=body.refund_test)
     except (trade.TradeError, aurora.AuroraError) as exc:
         _fail(exc)
     await s.commit()
@@ -452,6 +453,21 @@ async def chain_thesis(body: ThesisIn, s: AsyncSession = Depends(get_session)):
     return {"job": job, "question": question}
 
 
+async def _thesis_asset(s: AsyncSession, tid: int, fs) -> str | None:
+    """What to trade on a thesis: a tradable asset it is about; else SOL when it is about Solana's ecosystem."""
+    from sqlalchemy import text
+
+    ids = {e for f in fs for e in (f.entity_ids or [])} | {e for (row,) in (await s.execute(
+        text("SELECT entity_ids FROM pillars WHERE thesis_id = :t"), {"t": tid})).all() for e in (row or [])}
+    if not ids:
+        return None
+    nodes = (await s.scalars(select(ChainNode).where(ChainNode.entity_id.in_(ids)))).all()
+    tradable = [n.id for n in nodes if n.aurora_asset and n.kind != "stablecoin"]
+    if tradable:
+        return tradable[0]
+    return "sol" if any(n.chain == "solana" for n in nodes) else None
+
+
 @router.get("/theses")
 async def chain_theses(s: AsyncSession = Depends(get_session)):
     """Live theses on blockchain assets (by their kill facts, pillars or origin), with kill-fact status."""
@@ -475,6 +491,7 @@ async def chain_theses(s: AsyncSession = Depends(get_session)):
         open_ev = await s.scalar(select(func.count()).select_from(ThesisEvent).where(
             ThesisEvent.thesis_id == t.id, ThesisEvent.reviewed.is_(False), ThesisEvent.kind == "kill_risk"))
         out.append({"id": t.id, "title": t.title, "claim": t.claim, "status": t.status, "p": t.p, "confidence": t.confidence,
+                    "asset": await _thesis_asset(s, t.id, fs),
                     "created_at": t.created_at, "open_kill_events": open_ev or 0,
                     "origin": ((t.body or {}).get("origin") or {}).get("chain_node"),
                     "kill_facts": [{"description": f.description, "metric": f.metric, "comparator": f.comparator,

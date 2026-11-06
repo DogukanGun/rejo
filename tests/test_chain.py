@@ -114,7 +114,7 @@ async def test_intent_flow_limits_and_ownership():
         assert r.status_code == 201, r.text
         it = r.json()
         assert it["status"] == "proposed" and it["amount"] == "20000000" and it["origin"] == "USDC" and it["destination"] == "SOL"
-        assert QUOTES[-1]["dry"] is True and aurora.quote_body(**QUOTES[-1])["confidentiality"] == "basic"
+        assert QUOTES[-1]["dry"] is True and aurora.quote_body(**QUOTES[-1])["confidentiality"] == "advanced"
         assert (await bob.post(f"/chain/intents/{it['id']}/approve", json={"wallet": WALLET})).status_code == 404   # not his
         assert (await ana.get(f"/chain/intents/{it['id']}/tx")).status_code == 409                                    # approve first
 
@@ -199,7 +199,7 @@ async def test_cross_chain_buy_compare_and_timeline(monkeypatch):
         assert it["deposit_explorer"] == "https://basescan.org/tx/0x" + "a" * 64
         it = (await ana.post(f"/chain/intents/{it['id']}/refresh")).json()
         steps = [st["step"] for st in it["timeline"]]
-        assert steps[0] == "Proposed" and "Approved: live quote" in steps and steps[-1] == "Delivered to the Solana wallet"
+        assert steps[0] == "Proposed" and "Approved: live quote on mainnet" in steps and steps[-1] == "Delivered to the Solana wallet"
         assert it["timeline"][-1]["destination_txs"][0]["hash"] == "abc"
         assert w
     finally:
@@ -222,6 +222,34 @@ async def test_edge_detail_shows_exposure_share_and_meaning():
         assert d["share_of_dst"] == pytest.approx(0.095) and d["dst_metrics"]["supply"]["via"] == "Jito"   # LST supply = issuer TVL
         assert "collateral" in d["meaning"] and "Kamino" in d["question"]
         assert (await ana.get("/chain/edges/999999")).status_code == 404
+        assert w
+    finally:
+        await ana.aclose()
+
+
+async def test_refund_test_intent_is_refunded_and_explained(monkeypatch):
+    """A refund test is a real intent with 0.01% slippage; when Aurora refunds, the user sees what came back, where, why."""
+    await seeded()
+
+    async def refunded(addr):
+        return {"status": "REFUNDED", "swapDetails": {"refundedAmountFormatted": "4.99", "refundedAmountUsd": "4.99",
+                                                      "refundReason": "slippage exceeded", "originChainTxHashes": [{"hash": "r1", "explorerUrl": "x"}]}}
+
+    monkeypatch.setattr(aurora, "status", refunded)
+    w = await world()
+    ana = await login("ana@alpha.com")
+    try:
+        it = (await ana.post("/chain/intents", json={"node_id": "sol", "side": "buy", "amount_usd": 5, "wallet": WALLET,
+                                                    "refund_test": True})).json()
+        assert it["refund_test"] and it["live"] is False and QUOTES[-1]["slippage_bps"] == 1
+        assert aurora.quote_body(**QUOTES[-1])["slippageTolerance"] == 1
+        it = (await ana.post(f"/chain/intents/{it['id']}/approve", json={"wallet": WALLET})).json()
+        assert it["live"] and QUOTES[-1]["slippage_bps"] == 1
+        it = (await ana.post(f"/chain/intents/{it['id']}/deposit", json={"tx": "5" * 88})).json()
+        it = (await ana.post(f"/chain/intents/{it['id']}/refresh")).json()
+        assert it["status"] == "REFUNDED" and it["refund"]["amount"] == "4.99" and it["refund"]["to"] == WALLET
+        last = it["timeline"][-1]
+        assert last["step"] == "Refunded to the paying address" and last["reason"] == "slippage exceeded" and last["origin_txs"][0]["hash"] == "r1"
         assert w
     finally:
         await ana.aclose()

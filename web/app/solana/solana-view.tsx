@@ -211,7 +211,7 @@ export function SolanaView({ cfg, map, strategies, intents, theses }: { cfg: any
   /** Approve -> live quote (deposit address) -> the paying chain's wallet signs and sends -> tell Aurora.
    * Solana: rejo builds the unsigned transfer, Phantom signs. EVM: MetaMask sends ETH or an ERC-20 transfer. Bitcoin /
    * Tron: rejo shows the address and QR; the status poll notices the deposit. */
-  const approveAndSign = (it: any) => act(`sign${it.id}`, async () => {
+  const signFlow = async (it: any) => {
     const p = provider();
     const sol = wallet.addr ?? (p ? (await p.connect()).publicKey.toString() : null);
     if (!sol) throw new Error("Connect a Solana wallet: it receives the asset.");
@@ -226,7 +226,15 @@ export function SolanaView({ cfg, map, strategies, intents, theses }: { cfg: any
       const hash = await evmPay(it);
       await call(`/chain/intents/${it.id}/deposit`, "POST", { tx: hash });
     }
-  }, it.pay_how === "address" ? `Send the deposit to the address below; rejo watches for it.` : "Deposit sent; Aurora is filling the intent.");
+  };
+  const done = (it: any) => it.pay_how === "address" ? "Send the deposit to the address below; rejo watches for it." : "Deposit sent; Aurora is filling the intent. Watch the timeline below.";
+  const approveAndSign = (it: any) => act(`sign${it.id}`, () => signFlow(it), done(it));
+  /** One step from the form (or a thesis) to the wallet: propose, live quote, sign. */
+  const buyNow = (body: any) => act("buynow", async () => {
+    const it = await call("/chain/intents", "POST", body);
+    await signFlow(it);
+  }, body.refund_test ? "Refund test sent: the swap can't fill at 0.01% slippage, so Aurora refunds the deposit to the paying address. Watch the timeline." : "Deposit sent; Aurora is filling the intent. Watch the timeline below.");
+  const [preset, setPreset] = useState<string | null>(null);
 
   return (
     <div className="mx-auto max-w-[1400px] space-y-5 px-7 py-6">
@@ -300,13 +308,17 @@ export function SolanaView({ cfg, map, strategies, intents, theses }: { cfg: any
         </div>
       )}
 
-      {tab === "theses" && <Theses theses={theses} act={act} busy={busy} />}
+      {tab === "theses" && <Theses theses={theses} act={act} busy={busy} onAct={(node: string) => { setPreset(node); setTab("trades"); }} />}
 
       {tab === "strategies" && <Strategies cfg={cfg} strategies={strategies} tradable={tradable} nodes={map.nodes} wallet={wallet.addr} act={act} busy={busy} theses={theses} />}
 
       {tab === "trades" && (
         <div className="space-y-4">
-          <ManualTrade tradable={tradable} wallet={wallet.addr} act={act} busy={busy} max={cfg.max_trade_usd} />
+          <div className="flex flex-wrap items-center gap-2 rounded-sm border border-line bg-panel px-3 py-2 text-xs">
+            <Badge v="live on mainnet" tone="negative" />
+            <span>Intents run on <b>Aurora&apos;s live 1Click API with real funds</b>. Anything marked <Badge v="dry run" tone="neutral" /> is a real Aurora price check where nothing moves. Your wallet signs every deposit; rejo never holds keys or funds.</span>
+          </div>
+          <ManualTrade key={preset ?? "default"} preset={preset} tradable={tradable} wallet={wallet.addr} busy={busy} max={cfg.max_trade_usd} onBuy={buyNow} />
           <Panel title="Intents" pad={false}>
             {intents.length === 0 ? <Empty>No intents yet. Strategies propose them; you approve and sign.</Empty> : (
               <ul className="divide-y divide-line">{intents.map((it) => (
@@ -316,7 +328,9 @@ export function SolanaView({ cfg, map, strategies, intents, theses }: { cfg: any
                     {entityBySymbol[it.side === "buy" ? it.destination : it.origin] && <Logo v={LOGO_V} id={entityBySymbol[it.side === "buy" ? it.destination : it.origin]} size={20} name={it.destination} />}
                     <span className="font-medium">{it.origin} <span className="text-muted">on {it.origin_chain_name}</span> → {it.destination} <span className="text-muted">on Solana</span></span>
                     <span className="num">{usd(it.amount_usd)}</span>
-                    {it.confidential && <Badge v="confidential" tone="accent" />}
+                    {it.confidential && <Badge v="Confidential Intents" tone="accent" />}
+                    {it.refund_test && <Badge v="refund test" tone="warning" />}
+                    <Badge v={it.live ? "live" : "dry run"} tone={it.live ? "negative" : "neutral"} />
                     <Badge v={it.status} tone={it.status === "SUCCESS" ? "positive" : ["FAILED", "REFUNDED"].includes(it.status) ? "negative" : "neutral"} />
                     <span className="ml-auto text-xs text-muted">{ago(it.created_at)}</span>
                   </div>
@@ -328,6 +342,19 @@ export function SolanaView({ cfg, map, strategies, intents, theses }: { cfg: any
                     {it.error && <span className="text-down">{it.error}</span>}
                   </p>
                   <Timeline it={it} />
+                  {["REFUNDED", "FAILED"].includes(it.status) && (
+                    <div className="mt-2 rounded-sm border border-down bg-panel p-3 text-sm">
+                      <div className="font-[650] text-down">{it.status === "REFUNDED" ? "Refunded: your funds are back" : "Failed"}</div>
+                      <p className="mt-1">{it.refund.amount ? <><b className="num">{it.refund.amount} {it.origin}</b> returned to </> : "Funds return to "}
+                        <span className="num">{(it.refund.to ?? "").slice(0, 8)}…{(it.refund.to ?? "").slice(-6)}</span> on {it.origin_chain_name}.
+                        {it.refund.reason ? <> Reason: {it.refund.reason}.</> : <> The swap couldn&apos;t be filled within its limits, so Aurora returned the deposit.</>}</p>
+                      <p className="mt-1 text-xs text-muted">Nothing was delivered on Solana and nothing is lost except network fees.</p>
+                    </div>)}
+                  {it.status === "INCOMPLETE_DEPOSIT" && (
+                    <div className="mt-2 rounded-sm border border-[var(--warn)] bg-panel p-3 text-sm">
+                      <div className="font-[650]">Deposit below the quoted amount</div>
+                      <p className="mt-1">Received {it.refund.deposited ?? "less"} of {it.quote.amountInFormatted} {it.origin}. Send the difference to the same address, or Aurora refunds it to {it.refund.to?.slice(0, 8)}… after {String(it.quote.deadline ?? "the deadline").slice(0, 16).replace("T", " ")}.</p>
+                    </div>)}
                   {it.status === "awaiting_deposit" && it.pay_how === "address" && (
                     <div className="mt-2 flex flex-wrap items-center gap-4 rounded-sm border border-line bg-panel p-3">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -343,7 +370,7 @@ export function SolanaView({ cfg, map, strategies, intents, theses }: { cfg: any
                   {(it.status === "proposed" || (it.status === "awaiting_deposit" && it.pay_how !== "address")) && (
                     <div className="mt-2 flex gap-2">
                       <Button kind="primary" onClick={() => approveAndSign(it)} disabled={!cfg.aurora_ready || busy === `sign${it.id}`}>
-                        {it.status !== "proposed" ? "Sign deposit" : it.pay_how === "evm" ? "Approve & pay in MetaMask" : it.pay_how === "address" ? `Approve & get the ${it.origin_chain_name} address` : "Approve & sign in Phantom"}</Button>
+                        {it.status !== "proposed" ? "Sign deposit" : it.pay_how === "evm" ? "Approve & pay in MetaMask (live)" : it.pay_how === "address" ? `Approve & get the ${it.origin_chain_name} address (live)` : "Approve & sign in Phantom (live)"}</Button>
                       <Button kind="ghost" onClick={() => act(`c${it.id}`, () => call(`/chain/intents/${it.id}/cancel`))}>Cancel</Button>
                     </div>)}
                 </li>))}</ul>)}
@@ -354,21 +381,24 @@ export function SolanaView({ cfg, map, strategies, intents, theses }: { cfg: any
   );
 }
 
-function ManualTrade({ tradable, wallet, act, busy, max }: any) {
-  const [f, setF] = useState<any>({ node_id: tradable[0]?.id ?? "sol", side: "buy", amount_usd: 5, confidential: false, pay_with: "", refund_to: "" });
+function ManualTrade({ tradable, wallet, busy, max, onBuy, preset }: any) {
+  const [f, setF] = useState<any>({ node_id: preset ?? tradable[0]?.id ?? "sol", side: "buy", amount_usd: 5, confidential: false, pay_with: "", refund_to: "" });
   const [opts, setOpts] = useState<any[]>([]);
   const [cmp, setCmp] = useState<any>(null);
   const [err, setErr] = useState<string | null>(null);
   useEffect(() => { capi("/chain/pay-options").then(setOpts).catch(() => setOpts([])); }, []);
   const pay = opts.find((o) => o.asset === f.pay_with) ?? opts[0];
+  const node = tradable.find((n: any) => n.id === f.node_id);
   const needRefund = f.side === "buy" && pay && pay.chain !== "sol";
-  const body = () => ({ ...f, wallet, pay_with: f.side === "buy" ? pay?.asset : null, refund_to: needRefund ? f.refund_to : null });
+  const ready = wallet && !(needRefund && !f.refund_to);
+  const body = (extra: any = {}) => ({ ...f, wallet, pay_with: f.side === "buy" ? pay?.asset : null, refund_to: needRefund ? f.refund_to : null, ...extra });
   const compare = async () => {
     setErr(null); setCmp(null);
     try { setCmp(await call("/chain/compare", "POST", body())); } catch (e: any) { setErr(e.message); }
   };
+  const verb = f.side === "buy" ? `Buy ${node?.symbol ?? ""} · pay $${f.amount_usd} in ${pay ? `${pay.symbol} on ${pay.chain_name}` : "…"}` : `Sell $${f.amount_usd} of ${node?.symbol ?? ""}`;
   return (
-    <Panel title="New intent">
+    <Panel title={preset ? `New intent · from your thesis` : "New intent"}>
       <div className="flex flex-wrap items-end gap-2 text-sm">
         <select className={INPUT} value={f.side} onChange={(e) => setF({ ...f, side: e.target.value })}><option value="buy">Buy</option><option value="sell">Sell (to USDC)</option></select>
         <select className={INPUT} value={f.node_id} onChange={(e) => setF({ ...f, node_id: e.target.value })}>
@@ -382,26 +412,33 @@ function ManualTrade({ tradable, wallet, act, busy, max }: any) {
           ? <Button onClick={async () => { try { setF({ ...f, refund_to: await evmAccount() }); } catch (e: any) { setErr(e.message); } }}>
               {f.refund_to ? `MetaMask ${f.refund_to.slice(0, 6)}…${f.refund_to.slice(-4)}` : "Connect MetaMask"}</Button>
           : <input className={`${INPUT} w-72`} placeholder={`Your ${pay.chain_name} address (refunds)`} value={f.refund_to} onChange={(e) => setF({ ...f, refund_to: e.target.value.trim() })} />)}
-        <label className="flex items-center gap-1.5 text-xs"><input type="checkbox" checked={f.confidential} onChange={(e) => setF({ ...f, confidential: e.target.checked })} /> Confidential</label>
-        <Button onClick={compare} disabled={!wallet || (needRefund && !f.refund_to)}>Compare public vs confidential</Button>
-        <Button kind="primary" disabled={busy === "manual" || !wallet || (needRefund && !f.refund_to)}
-          onClick={() => act("manual", () => call("/chain/intents", "POST", body()), "Intent proposed: approve and pay it below.")}>Propose</Button>
+        <label className="flex items-center gap-1.5 text-xs" title="Aurora Confidential Intents: the origin wallet and routing path go through a private NEAR shard; only the delivery on Solana is public">
+          <input type="checkbox" checked={f.confidential} onChange={(e) => setF({ ...f, confidential: e.target.checked })} /> Confidential Intents</label>
+      </div>
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <Button kind="primary" disabled={busy === "buynow" || !ready} onClick={() => onBuy(body())}>{busy === "buynow" ? "Waiting for your wallet…" : `${verb} · sign`}</Button>
+        <Button onClick={compare} disabled={!ready}>Compare public vs Confidential Intents <span className="ml-1 text-2xs text-muted">(dry run)</span></Button>
+        <Button kind="ghost" disabled={busy === "buynow" || !ready || f.side !== "buy"} onClick={() => onBuy(body({ refund_test: true }))}
+          title="A real intent with 0.01% slippage: the market moves more than that before it fills, so Aurora refunds your deposit to the paying address">Test a refund (live)</Button>
       </div>
       {!wallet && <p className="mt-2 text-xs text-muted">Connect Phantom first: your Solana wallet receives what you buy, whichever chain you pay from.</p>}
       {err && <p className="mt-2 text-xs text-down">{err}</p>}
       {cmp && (
-        <div className="mt-3 grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
+        <div className="mt-3">
+          <div className="mb-1.5 flex items-center gap-2 text-2xs text-muted"><Badge v="dry run" tone="neutral" /> Live Aurora prices for this exact intent. Nothing moves until you sign.</div>
+          <div className="grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
           {(["public", "confidential"] as const).map((k) => (
             <div key={k} className={`rounded-sm border p-3 ${k === "confidential" ? "border-accent" : "border-line"}`}>
-              <div className="kicker">{k === "public" ? "Public intent" : "Confidential intent"}</div>
+              <div className="kicker">{k === "public" ? "Public intent" : "Aurora Confidential Intents"}</div>
               <div className="num mt-1 text-lg font-[650]">{cmp[k].amountOutFormatted} <span className="text-sm font-normal text-muted">≈ {usd(Number(cmp[k].amountOutUsd))}</span></div>
               <div className="text-xs text-muted">pay {cmp[k].amountInFormatted} ({cmp.pay}) · ~{cmp[k].timeEstimate}s</div>
-              <div className="mt-1 text-2xs text-fg-2">{k === "public" ? "The order is visible to the market before it fills." : "Amounts and route stay private until the fill: nobody can trade ahead of it."}</div>
+              <div className="mt-1 text-2xs text-fg-2">{k === "public" ? "Your wallet and the route are visible on-chain before the fill." : "Your origin wallet and the routing path go through a private NEAR shard; only the delivery on Solana is public. Nobody can trade ahead of it."}</div>
             </div>))}
           <div className="flex flex-col justify-center rounded-sm bg-panel px-3 text-center">
             <div className="kicker">Cost of privacy</div>
             <div className="num text-xl font-[650]">{cmp.cost_bps != null ? `${(cmp.cost_bps / 100).toFixed(2)}%` : "—"}</div>
             <div className="num text-xs text-muted">{usd(cmp.cost_usd)}</div>
+          </div>
           </div>
         </div>)}
     </Panel>
@@ -454,7 +491,7 @@ async function evmPay(it: any): Promise<string> {
   return eth.request({ method: "eth_sendTransaction", params: [tx] });
 }
 
-function Theses({ theses, act, busy }: any) {
+function Theses({ theses, act, busy, onAct }: any) {
   const router = useRouter();
   const [q, setQ] = useState("");
   const shown = (f: any) => f.metric && f.comparator && f.threshold != null
@@ -482,6 +519,7 @@ function Theses({ theses, act, busy }: any) {
                 <Badge v={t.status.replace("_", " ")} tone={t.status === "active" ? "positive" : t.status === "needs_review" ? "warning" : "neutral"} />
                 {t.p != null && <span className="num text-xs text-muted">p {Math.round(t.p * 100)}%</span>}
                 {t.open_kill_events > 0 && <Badge v={`${t.open_kill_events} kill-fact hit${t.open_kill_events > 1 ? "s" : ""}`} tone="negative" />}
+                {t.asset && <Button kind="ghost" onClick={() => onAct(t.asset)}>Act on it →</Button>}
                 <span className="ml-auto text-xs text-muted">{ago(t.created_at)}</span>
               </div>
               <p className="mt-1 line-clamp-2 text-sm text-fg-2">{t.claim}</p>

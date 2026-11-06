@@ -117,12 +117,14 @@ async def legs(s: AsyncSession, node: ChainNode, side: str, amount_usd: float, p
 def _quote_kw(it: ChainIntent, wallet: str, dry: bool, confidential: bool | None = None) -> dict:
     return {"origin": it.origin_asset, "destination": it.destination_asset, "amount": it.amount, "wallet": wallet, "dry": dry,
             "confidential": it.confidential if confidential is None else confidential,
-            "refund_to": it.refund_to if it.origin_chain != "sol" else None}
+            "refund_to": it.refund_to if it.origin_chain != "sol" else None, "slippage_bps": it.slippage_bps}
 
 
 async def propose(s: AsyncSession, *, user_id: int, node: ChainNode, side: str, amount_usd: float, wallet: str | None,
                   reason: str = "", strategy_id: int | None = None, confidential: bool = False, pay_with: str | None = None,
-                  refund_to: str | None = None) -> ChainIntent:
+                  refund_to: str | None = None, refund_test: bool = False) -> ChainIntent:
+    """refund_test: a real intent with 0.01% slippage, which a moving market can't fill, so Aurora refunds the deposit
+    to the paying address: the honest way to show the failure path end to end."""
     if side not in ("buy", "sell"):
         raise TradeError("side must be buy or sell")
     await check_limits(s, user_id, amount_usd)
@@ -130,13 +132,15 @@ async def propose(s: AsyncSession, *, user_id: int, node: ChainNode, side: str, 
     it = ChainIntent(user_id=user_id, strategy_id=strategy_id, side=side, origin_asset=lg["origin"], destination_asset=lg["destination"],
                      amount=str(lg["amount"]), amount_usd=round(amount_usd, 2), reason=reason[:1000], wallet=wallet,
                      confidential=confidential, status="proposed", origin_chain=lg["chain"], origin_symbol=lg["symbol"],
-                     origin_contract=lg["contract"], origin_decimals=lg["decimals"], refund_to=refund_to, timeline=[])
-    mark(it, "Proposed", reason[:200], pay=f"{lg['symbol']} on {CHAIN_NAME.get(lg['chain'], lg['chain'])}")
+                     origin_contract=lg["contract"], origin_decimals=lg["decimals"], refund_to=refund_to, timeline=[],
+                     slippage_bps=1 if refund_test else None)
+    mark(it, "Proposed", reason[:200], pay=f"{lg['symbol']} on {CHAIN_NAME.get(lg['chain'], lg['chain'])}",
+         mode="Refund test: 0.01% slippage, expected to be refunded" if refund_test else None)
     if wallet and settings().aurora_api_key and (it.origin_chain == "sol" or refund_to):
         try:
             it.preview = await aurora.quote(**_quote_kw(it, wallet, dry=True))
             q = it.preview.get("quote") or {}
-            mark(it, "Quoted (preview)", f"{q.get('amountInFormatted')} {lg['symbol']} → ~{q.get('amountOutFormatted')}",
+            mark(it, "Preview quote (dry run, nothing moves)", f"{q.get('amountInFormatted')} {lg['symbol']} → ~{q.get('amountOutFormatted')}",
                  seconds=q.get("timeEstimate"))
         except aurora.AuroraError as exc:
             it.error = str(exc)[:500]
@@ -174,7 +178,7 @@ async def approve(s: AsyncSession, it: ChainIntent, wallet: str, refund_to: str 
     if not addr:
         raise TradeError("Aurora returned no deposit address; try again.")
     it.quote, it.deposit_address, it.status, it.error, it.updated_at = q, addr, "awaiting_deposit", None, now()
-    mark(it, "Approved: live quote", f"Pay {qq.get('amountInFormatted')} {it.origin_symbol} to {addr[:6]}…{addr[-4:]}; "
+    mark(it, "Approved: live quote on mainnet", f"Pay {qq.get('amountInFormatted')} {it.origin_symbol} to {addr[:6]}…{addr[-4:]}; "
          f"receive ~{qq.get('amountOutFormatted')}", deadline=qq.get("deadline"), seconds=qq.get("timeEstimate"),
          correlation=q.get("correlationId"))
     return it
@@ -193,8 +197,12 @@ def _sync(it: ChainIntent, r: dict) -> None:
                      "destination_txs": sw.get("destinationChainTxHashes") or []}
         elif status in ("PROCESSING", "KNOWN_DEPOSIT_TX"):
             extra = {"origin_txs": sw.get("originChainTxHashes") or []}
-        elif status == "REFUNDED":
-            extra = {"reason": sw.get("refundReason")}
+        elif status in ("REFUNDED", "FAILED"):
+            extra = {"reason": sw.get("refundReason") or ("The swap could not be filled within its limits" if status == "REFUNDED" else None),
+                     "refunded": sw.get("refundedAmountFormatted"), "refunded_usd": sw.get("refundedAmountUsd"), "to": it.refund_to or it.wallet,
+                     "origin_txs": sw.get("originChainTxHashes") or []}
+        elif status == "INCOMPLETE_DEPOSIT":
+            extra = {"deposited": sw.get("depositedAmountFormatted"), "needed": ((it.quote or {}).get("quote") or {}).get("amountInFormatted")}
         mark(it, STEP[status], **extra)
     it.status, it.updated_at = status, now()
 
@@ -244,4 +252,7 @@ def view(it: ChainIntent, nodes: dict[str, ChainNode]) -> dict:
                       "origin_txs": sw.get("originChainTxHashes") or [], "destination_txs": sw.get("destinationChainTxHashes") or [],
                       "intents": sw.get("intentHashes") or [], "near_txs": sw.get("nearTxHashes") or [],
                       "refund_reason": sw.get("refundReason")},
+            "refund": {"amount": sw.get("refundedAmountFormatted"), "usd": sw.get("refundedAmountUsd"), "reason": sw.get("refundReason"),
+                       "to": it.refund_to or it.wallet, "deposited": sw.get("depositedAmountFormatted")},
+            "live": it.status not in ("proposed", "cancelled"), "refund_test": it.slippage_bps == 1,
             "timeline": it.timeline or [], "created_at": it.created_at, "updated_at": it.updated_at}

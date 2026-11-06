@@ -49,13 +49,14 @@ async def tokens(force: bool = False) -> list[dict]:
 def quote_body(*, origin: str, destination: str, amount: str, wallet: str, dry: bool, confidential: bool = False,
                slippage_bps: int | None = None, refund_to: str | None = None) -> dict:
     """An EXACT_INPUT swap paid from the user's own wallet on the origin chain, delivered to `wallet` on the destination
-    chain; refunds go back to the origin wallet."""
+    chain; refunds go back to the origin wallet. confidential=True uses Aurora Confidential Intents ("advanced"): the
+    origin wallet and routing path go through a private NEAR shard; only the destination settlement is public."""
     return {"dry": dry, "swapType": "EXACT_INPUT", "depositType": "ORIGIN_CHAIN", "depositMode": "SIMPLE",
             "amount": str(amount), "originAsset": origin, "destinationAsset": destination,
             "slippageTolerance": slippage_bps if slippage_bps is not None else settings().chain_slippage_bps,
             "refundTo": refund_to or wallet, "refundType": "ORIGIN_CHAIN",
             "recipient": wallet, "recipientType": "DESTINATION_CHAIN", "quoteWaitingTimeMs": 3000,
-            "confidentiality": "basic" if confidential else "public", "sessionId": "rejo"}
+            "confidentiality": "advanced" if confidential else "public", "sessionId": "rejo"}
 
 
 async def quote(**kw) -> dict:

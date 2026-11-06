@@ -1403,6 +1403,7 @@ class ChainIntent(Base):
     origin_contract: Mapped[str | None] = mapped_column(Text)                  # token contract / mint (None = native coin)
     origin_decimals: Mapped[int | None] = mapped_column(Integer)
     refund_to: Mapped[str | None] = mapped_column(Text)                        # the user's address on the origin chain
+    slippage_bps: Mapped[int | None] = mapped_column(Integer)                  # None = the configured default
     timeline: Mapped[list] = mapped_column(JSONB, default=list, server_default="[]")   # [{at, step, note, ...}]
     error: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = _now()
