@@ -1,0 +1,9 @@
+5.0s  1. Live buy: SOL, $2, pay with USDC on Base
+11.0s  2. Press "Buy SOL · pay … · sign" (live quote, then the wallet signs on Base)
+18.5s     wallet signs on Base: USDC transfer to 0x833589fc…
+21.1s  3. Deposit sent; Aurora takes over (timeline)
+21.5s     timeline: +9s Waiting for the deposit
+33.6s     timeline: +22s Solvers filling the intent
+129.8s     timeline: +116s Delivered to the Solana wallet
+129.8s  4. Outcome: delivered
+135.8s  5. Deposit on BaseScan: https://basescan.org/tx/0x5c9726cc35c4df88851493b26d5473a2e79e08a652c78eb0988642ac61092206

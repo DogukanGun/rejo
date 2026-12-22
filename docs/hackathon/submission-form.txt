@@ -1,0 +1,66 @@
+=== DETAILED EXPLANATION (copy everything between the lines) ===
+----------------------------------------------------------------
+rejo: from research to an intent
+Sourced crypto research turned into cross-chain trades on Solana through Aurora Intents.
+
+CONTEXT
+rejo is an AI research platform for fundamental investors, already in production for listed equities. It builds sourced supply-chain maps of companies, follows how news at one company reaches others (read-across), and writes investment theses where every sentence cites evidence and every thesis ends with kill facts: measurable conditions that would prove it wrong, monitored automatically.
+
+Crypto has the same problem, only faster. A Pyth outage, a JitoSOL depeg or a bridge exploit reaches far more assets than the one that broke. Nobody notices when a thesis stops being true. And execution is scattered: money sits on other chains, orders are public and can be front-run, and every hop needs another tool. Aurora Intents removes the execution friction, so we built the research and the user experience on top of it.
+
+WHAT WE BUILT
+
+1) A dependency map of 159 blockchain assets
+20 chains, about 100 of the largest DeFi protocols and 15 stablecoins. Every connection carries its evidence: oracles (DefiLlama), collateral with dollar exposure (Kamino's market data), protocol-to-chain TVL splits, issuers, and dependencies from protocol documentation (kept only if the quoted sentence appears word for word on the page). Click any connection to see the exposure, the share and the read-across strength. For example, Kamino holds about 9% of all JitoSOL, and Drift reads its prices primarily from Pyth. "If X breaks..." lists every asset hit, with the source of each step.
+
+2) Theses with on-chain kill facts
+Each asset is an entity in rejo's research engine. Its on-chain numbers (TVL, fees, price, 7-day changes, stablecoin supply) are published as citable evidence twice a day, next to 153 dependency facts and crypto news. rejo writes theses with a citation for every claim, an adversarial audit, a calibrated probability, and kill facts in on-chain metrics (for example "Kamino TVL falls more than 20% in a week after a Pyth outage"). When a kill fact fires on fresh data, the thesis goes to review and its probability updates.
+
+3) Strategies linked to theses
+A strategy linked to a thesis pauses buying, or proposes the exit, when one of the thesis's kill facts fires. It only proposes; the user approves every trade.
+
+4) Execution through Aurora Intents (1Click Swap API), live on mainnet
+- One step from thesis to signature: "Act on it" on a thesis opens the trade pre-filled, and one button ("Buy SOL - pay $5 in USDC on Base - sign") gets a live quote and opens the wallet. Deposit addresses, network switching and refund addresses are handled for the user.
+- Pay from any chain, receive on Solana: 15 payment routes across 9 chains (Solana, Base, Arbitrum, Ethereum, Optimism, Polygon, BSC, Bitcoin, Tron). Phantom signs Solana deposits (rejo builds the unsigned SOL/SPL transfer), MetaMask signs EVM deposits (native or ERC-20, with an automatic network switch), and Bitcoin and Tron get an address with a QR code.
+- Aurora Confidential Intents: one tick runs the intent with confidentiality "advanced". The origin wallet and routing path go through a private NEAR shard, and only the delivery on Solana is public. The app quotes public and confidential side by side, with the cost of privacy (0.1 to 0.4% in our tests), so a fund can act on research without being front-run.
+- Settlement and refunds handled correctly: every intent has a timeline (proposed, live quote with deposit address and deadline, deposit sent, deposit seen, solvers filling, delivered or refunded), each step timed with intent hashes, NEAR settlement and explorer links on both chains. If Aurora can't fill a swap, the deposit returns to the paying chain and rejo shows the amount returned, the address, the reason and the transaction. A short deposit gets its own guidance.
+- Live vs dry run, always labelled: every intent after the user presses buy or approve runs on Aurora's live mainnet API with real funds. Previews and the confidential comparison are marked "dry run" (real Aurora prices, nothing moves).
+- Guardrails: per-trade cap, daily cap, kill switch and slippage limits. rejo never holds keys or funds.
+
+PROOF: A LIVE CROSS-CHAIN EXECUTION ON MAINNET (8 Nov 2026, recorded in the demo video)
+2 USDC paid on Base, 0.02302 SOL ($1.98) delivered on Solana, about 2 minutes from deposit to delivery, one signature.
+- Deposit on Base: https://basescan.org/tx/0x5c9726cc35c4df88851493b26d5473a2e79e08a652c78eb0988642ac61092206
+- Settlement on NEAR Intents: https://nearblocks.io/txns/4Yn4PmwmamQ464BFdWLCdcerp6kttHs45WLPmXq9vNfi
+- Delivery on Solana: https://solscan.io/tx/4vFSRjLGgA63sUa7KgAq3cetFK9zTaqsuJbMS4A4HeQGdAJMmDmseCFnLnHDkJXCV18MaYCXc8dECAW7umVdYLWn
+- Receiving wallet: https://solscan.io/account/GhcBNbFZUX4kC3gsdVdfX6T9JWM4YT57HtjsocT3ZV3x
+Refund path: a second live intent at 0.01% slippage (deposit https://basescan.org/tx/0x33000bebf53d43e8fda9051b781960bd280013543b4398ccc48822df2e950146) can't be filled, so Aurora refunds it to the payer at its deadline; rejo shows the refund amount, address, reason and transaction.
+
+THE PROCESS
+- We began with a hand-made Solana universe. Documentation homepages rarely state dependencies, so we added structured sources (DefiLlama oracles, Kamino's collateral API) and documentation discovery through llms.txt, then widened to the top chains, protocols and stablecoins.
+- Aurora's token list showed 22 tokens routable on Solana, so the map covers the whole ecosystem while trades use what Aurora supports. Live dry-run quotes on every payment route surfaced real limits: a Bitcoin minimum of about 8,300 sats, refund-address validation, and deadlines that can't be shortened below Aurora's own.
+- Instead of a separate system, blockchain assets became ordinary research entities and their numbers ordinary evidence, so rejo's existing thesis, monitoring and belief engine works on crypto unchanged.
+- Testing against live data mattered: an early Pyth thesis said "insufficient evidence" because the map's connections weren't citable. Publishing them as evidence turned it into a specific, sourced view.
+- Acting on the mid-submission feedback, we labelled every live and dry-run step, added explicit refund handling and a live refund test, switched to Aurora Confidential Intents ("advanced"), and shortened the path from thesis to signed deposit to one click plus the wallet signature.
+
+TECH
+Backend: Python (FastAPI, Postgres). AI: xAI Grok for research, drafting, auditing and documentation extraction. Data: DefiLlama, Kamino API, Jupiter tokens, protocol docs, Solana RPC, crypto news feeds. Execution: Aurora 1Click Swap API (tokens, quote dry/live, public/confidential, deposit submit, status). Frontend: Next.js with a Cytoscape graph; Phantom and MetaMask via their injected providers. Over 120 automated tests, including the full cross-chain lifecycle, refunds, limits and kill facts firing from on-chain data. Live on Azure.
+
+WHAT'S NEXT
+Solana Blinks for one-click exits when a kill fact fires; Solana-native readings (liquid-staking share of staked SOL, Pyth on-chain, Jito tips); read-across from crypto into listed stocks; an approval workflow for funds. Business model: a research subscription plus an integrator fee on executed intents, shared 60/40 with Aurora.
+----------------------------------------------------------------
+
+
+=== LINK TO CODE ===
+https://github.com/DogukanGun/rejo
+
+
+=== LINK TO PRESENTATION ===
+(your Google Slides link: upload rejo-aurora-solana.pptx to Google Drive, open with Google Slides, Share -> Anyone with the link can view)
+
+
+=== LIVE DEMO LINK ===
+https://app.investrejo.com/solana
+
+
+=== LINK TO DEMO VIDEO ===
+(your YouTube unlisted or Loom link of rejo-final-demo.mp4)
