@@ -1313,6 +1313,86 @@ class Suppression(Base):
     at: Mapped[datetime] = _now()
 
 
+# ------------------------------------------------------------------ company signals: insiders, stakes, executive changes
+class Officer(Base):
+    """A director, officer or 10% owner as named in SEC ownership filings. Keyed by the SEC's owner CIK, not by name.
+    Professional data only: the addresses and ownership notes in those filings are never stored."""
+
+    __tablename__ = "officers"
+    __table_args__ = (UniqueConstraint("entity_id", "owner_cik", name="uq_officer"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    entity_id: Mapped[int] = mapped_column(ForeignKey("entities.id", ondelete="CASCADE"), index=True)
+    owner_cik: Mapped[str] = mapped_column(Text)
+    name: Mapped[str] = mapped_column(Text)
+    role: Mapped[str] = mapped_column(Text, default="", server_default="")
+    is_officer: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
+    is_director: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
+    first_seen: Mapped[date] = mapped_column(Date)
+    last_seen: Mapped[date] = mapped_column(Date)
+
+
+class InsiderTrade(Base):
+    """One non-derivative transaction line of a Form 4/5, or one planned sale (Form 144, code '144')."""
+
+    __tablename__ = "insider_trades"
+    __table_args__ = (UniqueConstraint("accession", "line", name="uq_insider_trade"),)
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    accession: Mapped[str] = mapped_column(Text)
+    line: Mapped[int] = mapped_column(Integer)
+    form: Mapped[str] = mapped_column(Text)
+    entity_id: Mapped[int] = mapped_column(ForeignKey("entities.id", ondelete="CASCADE"), index=True)
+    officer_id: Mapped[int | None] = mapped_column(ForeignKey("officers.id", ondelete="SET NULL"), index=True)
+    day: Mapped[date] = mapped_column(Date)                     # when it was traded
+    filed: Mapped[date] = mapped_column(Date, index=True)       # when the market could know
+    code: Mapped[str] = mapped_column(Text)                     # P buy, S sale, M exercise, A grant, F tax, G gift, 144 planned
+    acquired: Mapped[bool] = mapped_column(Boolean)
+    shares: Mapped[float] = mapped_column(Float)
+    price: Mapped[float | None] = mapped_column(Float)
+    value: Mapped[float | None] = mapped_column(Float)
+    held_after: Mapped[float | None] = mapped_column(Float)     # the owner's total after the whole filing
+    plan_10b5_1: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
+    superseded: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")   # replaced by an amendment
+    url: Mapped[str] = mapped_column(Text)
+
+
+class SignalFiling(Base):
+    """Filings already processed for a company, so a rerun does nothing and a failed download is retried."""
+
+    __tablename__ = "signal_filings"
+
+    accession: Mapped[str] = mapped_column(Text, primary_key=True)
+    entity_id: Mapped[int] = mapped_column(ForeignKey("entities.id", ondelete="CASCADE"), primary_key=True)
+    form: Mapped[str] = mapped_column(Text)
+    filed: Mapped[date] = mapped_column(Date)
+    status: Mapped[str] = mapped_column(Text)                   # ok | error | backfill
+    created_at: Mapped[datetime] = _now()
+
+
+class CompanySignal(Base):
+    """A dated company event worth a look. `day` is when it became public, never when it happened."""
+
+    __tablename__ = "company_signals"
+    __table_args__ = (Index("ix_company_signals_entity_day", "entity_id", "day"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    dedupe_key: Mapped[str] = mapped_column(Text, unique=True)
+    entity_id: Mapped[int] = mapped_column(ForeignKey("entities.id", ondelete="CASCADE"))
+    officer_id: Mapped[int | None] = mapped_column(ForeignKey("officers.id", ondelete="SET NULL"))
+    kind: Mapped[str] = mapped_column(Text, index=True)         # rejo/signals/__init__.py KINDS
+    day: Mapped[date] = mapped_column(Date, index=True)
+    title: Mapped[str] = mapped_column(Text)
+    detail: Mapped[str] = mapped_column(Text, default="", server_default="")
+    value: Mapped[float | None] = mapped_column(Float)
+    severity: Mapped[int] = mapped_column(Integer, default=1, server_default="1")   # 1 context, 2 notable, 3 strong
+    url: Mapped[str] = mapped_column(Text)
+    item_id: Mapped[int | None] = mapped_column(ForeignKey("items.id", ondelete="SET NULL"))
+    claim_id: Mapped[int | None] = mapped_column(ForeignKey("claims.id", ondelete="SET NULL"))
+    meta: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}")
+    created_at: Mapped[datetime] = _now()
+
+
 # ------------------------------------------------------------------ chain: Solana assets, sourced dependencies, intents
 class ChainNode(Base):
     """A Solana asset or protocol (a token, an LST, a stablecoin, an oracle, a bridge, a venue)."""

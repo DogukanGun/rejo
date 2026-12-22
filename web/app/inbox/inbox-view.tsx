@@ -9,7 +9,7 @@ import { Badge, Chip, Empty, PageHead } from "@/components/ui";
 
 const KIND: Record<string, string> = {
   belief: "Assumption moved", kill_fact: "Kill fact", verdict: "Source check", gap: "Unpriced read-across", alert: "Alert",
-  proposed: "Revision to approve", resolve: "Resolve", house_thesis: "House thesis", comment: "Comment",
+  proposed: "Revision to approve", resolve: "Resolve", house_thesis: "House thesis", comment: "Comment", signal: "Company signal",
 };
 const CORRECT: Record<string, string> = {
   not_this_assumption: "Not about this assumption", wrong_company: "Wrong company", wrong_link: "This link is wrong",
@@ -22,7 +22,7 @@ export function InboxView({ initial }: { initial: any }) {
   const [kind, setKind] = useState<string | null>(null);
   const [menu, setMenu] = useState<string | null>(null);
   const load = useCallback(() => capi("/inbox").then(setD), []);
-  useLiveRefresh(["belief.update", "thesis.event", "transmission.updated", "alert.hit"], load, 2000);
+  useLiveRefresh(["belief.update", "thesis.event", "transmission.updated", "alert.hit", "signal.new"], load, 2000);
   const act = async (it: any, action: string, reason?: string) => {
     const note = action === "correct" ? (window.prompt("Anything to add? (optional)") ?? "") : "";
     await capi("/inbox/actions", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({

@@ -7,6 +7,7 @@ the web app listens on). Events are small JSON envelopes; the data itself stays 
   claim.new     {"claim_ids": [...], "act": n}                    claims extracted + scored
   thesis.event  {"thesis_id", "event_id", "effect", "claim_id", "match"}   a falsifier fired
   source.health {"source_id", "status"}                           a stream connected/dropped
+  signal.new    {"n", "entity_ids"}                               company signals found (insiders, stakes, executives)
   alert.hit     {"search_id", "search_name", "n", "claim_ids"}    a saved-search alert matched new claims
   belief.update {"thesis_id", "pillar_id", "claim_id", "p_before", "p_after", "pillar"}   evidence moved a belief
 """

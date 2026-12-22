@@ -12,6 +12,7 @@ const KIND: Record<string, { label: string; tone: "accent" | "positive" | "negat
   ripple: { label: "Read-across", tone: "accent" }, filing: { label: "Filing changed", tone: "warning" },
   contradiction: { label: "Sources disagree", tone: "warning" }, alert: { label: "Alert", tone: "neutral" },
   earnings: { label: "Earnings", tone: "warning" }, claim: { label: "New evidence", tone: "neutral" },
+  signal: { label: "Company signal", tone: "accent" },
 };
 
 export function BriefView({ initial }: { initial: any }) {

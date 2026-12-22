@@ -70,7 +70,7 @@ async def detect(p: Panel, today: date | None = None, lookback: int = LOOKBACK) 
                 if not v or abs(a) < MOVE_SIGMA * v or (tk, p.days[i]) in earn:
                     continue
                 c = (await s.execute(text("""SELECT id, text FROM claims WHERE :e = ANY(entity_ids) AND decision IN ('act','investigate')
-                    AND source_id NOT IN ('rejo:sec-xbrl','rejo:market-data')
+                    AND source_id NOT IN ('rejo:sec-xbrl','rejo:market-data','rejo:company-signals')
                     AND coalesce(as_of, created_at::date) BETWEEN :a AND :b ORDER BY score DESC NULLS LAST LIMIT 1"""),
                     {"e": eid, "a": p.days[i] - timedelta(days=1), "b": p.days[i]})).first()
                 if not c:
@@ -82,7 +82,7 @@ async def detect(p: Panel, today: date | None = None, lookback: int = LOOKBACK) 
         for cid, eid, ctext, direction, tk in (await s.execute(text("""
                 SELECT c.id, e.id, c.text, c.direction, e.ticker FROM claims c JOIN entities e ON e.id = c.entity_ids[1]
                 WHERE c.decision = 'act' AND c.created_at > now() - interval '2 days' AND c.direction IN ('up','down')
-                  AND e.in_universe AND e.ticker IS NOT NULL AND c.source_id NOT IN ('rejo:sec-xbrl','rejo:market-data')
+                  AND e.in_universe AND e.ticker IS NOT NULL AND c.source_id NOT IN ('rejo:sec-xbrl','rejo:market-data','rejo:company-signals')
                 ORDER BY c.score DESC LIMIT 60"""))).all():
             v = p.vol(tk, today)
             moved = p.between(tk, today - timedelta(days=1), today)

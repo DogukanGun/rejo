@@ -69,7 +69,7 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
       }
       subs.current.forEach((fn) => fn(ev));
     };
-    for (const k of ["item.new", "claim.new", "thesis.event", "source.health", "alert.hit", "belief.update", "ripple.new", "brief.ready", "thesis.auto", "note.updated"]) es.addEventListener(k, on);
+    for (const k of ["item.new", "claim.new", "thesis.event", "source.health", "alert.hit", "belief.update", "ripple.new", "brief.ready", "thesis.auto", "note.updated", "signal.new"]) es.addEventListener(k, on);
     return () => es.close();
   }, []);
 

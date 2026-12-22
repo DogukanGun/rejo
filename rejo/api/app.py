@@ -52,8 +52,9 @@ from rejo.orgs import routes as _org_routes  # noqa: E402
 from rejo.api.routers import hooks as _hooks  # noqa: E402
 from rejo.outreach import routes as _outreach  # noqa: E402
 from rejo.chain import routes as _chain  # noqa: E402
+from rejo.signals import routes as _signals  # noqa: E402
 
-for _r in (_auth_routes, _org_routes, _hooks, _outreach, _chain):
+for _r in (_auth_routes, _org_routes, _hooks, _outreach, _chain, _signals):
     app.include_router(_r.router)
 
 JOBS: dict[str, dict] = {}

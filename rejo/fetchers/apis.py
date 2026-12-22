@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
 from datetime import datetime, timezone
 from urllib.parse import quote
 
@@ -256,7 +257,8 @@ class EdgarFetcher:
             data = (await get(client, f"https://data.sec.gov/submissions/CIK{int(cik):010d}.json", headers=h)).json()
             rec = data.get("filings", {}).get("recent", {})
             for i, form in enumerate(rec.get("form", [])):
-                filed = parse_date(rec["filingDate"][i])
+                # The acceptance time, not the date: a date is midnight, and same-day filings would fall out of the window.
+                filed = parse_date((rec.get("acceptanceDateTime") or rec["filingDate"])[i]) or parse_date(rec["filingDate"][i])
                 if form not in forms or filed is None or filed < target.since:
                     continue
                 acc = rec["accessionNumber"][i].replace("-", "")
@@ -268,6 +270,7 @@ class EdgarFetcher:
                     url=url, published_at=filed, kind="filing",
                     body=f"{data.get('name')} filed {form} on {rec['filingDate'][i]}. Items: {rec.get('items', [''] * (i + 1))[i]}",
                     meta={"ticker": ticker, "cik": cik, "form": form, "accession": rec["accessionNumber"][i],
+                          "items": [x for x in (rec.get("items", [""] * (i + 1))[i] or "").split(",") if x],
                           "report_date": rec.get("reportDate", [None] * (i + 1))[i]},
                 ))
             await asyncio.sleep(0.15)  # SEC fair-access: <10 req/s
@@ -363,7 +366,8 @@ class EdgarCurrentFetcher:
                 items[acc] = RawItem(
                     external_id=acc, title=f"{name} ({ours[cik] or cik}) {form}", url=link, published_at=upd,
                     kind="filing", body=f"{name} filed {form}. {summary}",
-                    meta={"ticker": ours[cik], "cik": cik, "form": form, "accession": acc, "live": True})
+                    meta={"ticker": ours[cik], "cik": cik, "form": form, "accession": acc, "live": True,
+                          "items": re.findall(r"Item (\d\.\d\d)", summary)})
             if done:
                 break
         target.state["edgar_newest"] = newest.isoformat()
@@ -371,6 +375,10 @@ class EdgarCurrentFetcher:
             if it.meta["form"] in ("8-K", "8-K/A", "6-K"):
                 await _filing_text(client, it, h)
         return list(items.values())
+
+
+_XBRL_PAGE = re.compile(r"r\d+\.html?$")                     # R1.htm: XBRL viewer pages
+_EXHIBIT = re.compile(r"ex(hibit)?[-_.]?\d{1,4}(?!\d)")       # a-ex991.htm, dex101.htm; not exc-20261101.htm or fedex20261101.htm
 
 
 async def _filing_text(client, it: RawItem, headers: dict) -> None:
@@ -381,8 +389,8 @@ async def _filing_text(client, it: RawItem, headers: dict) -> None:
     except (FetchError, KeyError, ValueError):
         return
     docs = [f["name"] for f in files if f["name"].lower().endswith((".htm", ".html", ".txt"))
-            and "index" not in f["name"].lower() and not f["name"].lower().startswith("r")]
-    main = [d for d in docs if "ex" not in d.lower()][:1]
+            and "index" not in f["name"].lower() and not _XBRL_PAGE.match(f["name"].lower())]
+    main = [d for d in docs if not _EXHIBIT.search(d.lower())][:1]
     ex99 = [d for d in docs if "ex99" in d.lower().replace("-", "").replace("_", "")][:2]
     parts = []
     for d in main + ex99:

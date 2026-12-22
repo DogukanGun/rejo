@@ -128,6 +128,11 @@ def salutation(p: Prospect) -> str:
         if p.salutation in ("mr", "ms") and last:
             return f"{'Sehr geehrter Herr' if p.salutation == 'mr' else 'Sehr geehrte Frau'} {t}{last}"
         return f"Guten Tag {t}{full}".strip() if full else "Guten Tag"
+    if p.language == "tr":   # Turkish: "Bey/Hanım" follow the first name; only when an admin set it
+        first = full.split()[0] if full else ""
+        if p.salutation in ("mr", "ms") and first:
+            return f"Merhaba {first} {'Bey' if p.salutation == 'mr' else 'Hanım'}"
+        return f"Merhaba {full}".strip() if full else "Merhaba"
     if p.salutation in ("mr", "ms") and last:
         return f"Dear {'Mr.' if p.salutation == 'mr' else 'Ms.'} {t}{last}"
     if title and last:
@@ -145,6 +150,12 @@ def connection_note(p: Prospect) -> str:
             f"{hi} ich habe rejo gegründet, Research für Aktienteams, und eine kurze Seite zu Ihren Positionen vorbereitet: "
             f"{page} Mit freundlichen Grüßen, Doğukan Gündoğan",
             f"{hi} eine kurze Seite zu Ihren Positionen: {page} Mit freundlichen Grüßen, Doğukan Gündoğan"]
+    elif p.language == "tr":
+        variants = [
+            f"{hi} Münih'te rejo'yu kuruyorum: hisse araştırması yapan ekipler için şirketlerin tedarikçi ve müşteri ağını "
+            f"kaynaklarıyla gösteren bir araç. {p.firm} için kısa bir sayfa hazırladım: {page} Görüşünüzü çok merak ederim. Doğukan",
+            f"{hi} Münih'te rejo'yu kuruyorum, hisse araştırması için bir araç. Sizin için kısa bir sayfa hazırladım: {page} Doğukan",
+            f"{hi} sizin için kısa bir sayfa: {page} Doğukan"]
     else:
         variants = [
             f"{hi} I founded rejo, research for fundamental equity teams. I have prepared a short page for {p.firm} on the "

@@ -26,7 +26,7 @@ from rejo.auth import oid, uid
 from rejo.db import Brief, BriefItem, session
 from rejo.thesis.access import VISIBLE_SQL
 
-SECONDS = {"unpriced_gap": 40, "channel_gap": 45, "earnings_post": 60, "new_thesis": 120, "belief": 40, "kill_fact": 60, "ripple": 30, "filing": 90, "contradiction": 45, "alert": 20, "earnings": 60, "claim": 25}
+SECONDS = {"unpriced_gap": 40, "channel_gap": 45, "earnings_post": 60, "new_thesis": 120, "belief": 40, "kill_fact": 60, "ripple": 30, "filing": 90, "contradiction": 45, "alert": 20, "earnings": 60, "claim": 25, "signal": 25}
 FLOOR = 12.0
 
 
@@ -137,6 +137,16 @@ async def candidates(since: datetime) -> list[dict]:
               AND i.meta->>'form' = '8-K' AND i.body ILIKE '%2.02%' AND i.meta->>'ticker' = ANY(:t)"""), {"since": since, "t": cov_t})).all():
             out.append({"kind": "earnings", "ref": f"item:{iid}", "impact": 55, "headline": f"{tk} reported results",
                         "why": "Earnings mode: check the kill facts and pillar metrics on this name's theses.", "payload": {"item_id": iid, "ticker": tk}})
+        # Company signals: insiders, stakes, executive and auditor changes on covered names.
+        for eid, title, detail, sev, cid, kind in (await s.execute(text("""
+            SELECT DISTINCT ON (g.severity, g.day, g.id) c.id, g.title, g.detail, g.severity, g.claim_id, g.kind
+            FROM company_signals g JOIN entities e ON e.id = g.entity_id
+            JOIN entities c ON c.id = ANY(:cov) AND (c.id = e.id OR c.cik = e.cik)
+            WHERE g.created_at > :since AND g.day > :day AND g.severity >= 2
+            ORDER BY g.severity DESC, g.day DESC, g.id LIMIT 40"""), {"since": since, "day": since.date() - timedelta(days=7), "cov": list(exp)})).all():
+            out.append({"kind": "signal", "ref": f"claim:{cid}" if cid else f"entity:{eid}",
+                        "impact": (36 if sev == 3 else 20) * max(exp.get(eid, 0.5), 0.5), "headline": title,
+                        "why": detail[:260] or "Computed from an SEC filing.", "payload": {"entity_id": eid, "claim_id": cid, "signal": kind}})
         # Channel gaps: the chain says a covered name's quarter differs from consensus by more than the model's error.
         for eid, tk, q, gap, z, implied, cons in (await s.execute(text("""
             SELECT DISTINCT ON (entity_id) entity_id, ticker, quarter, gap, z, implied, consensus FROM channel_checks

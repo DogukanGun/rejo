@@ -31,7 +31,7 @@ OPS = {"<": operator.lt, "<=": operator.le, ">": operator.gt, ">=": operator.ge,
 TEXT_MATCH = 0.18
 JUDGE_CONCURRENCY = 16
 # Reported numbers and market data match kill facts by metric and threshold only, never by text overlap.
-NUMERIC_SOURCES = ("rejo:sec-xbrl", "rejo:market-data", "rejo:chain-data")
+NUMERIC_SOURCES = ("rejo:sec-xbrl", "rejo:market-data", "rejo:chain-data", "rejo:company-signals")
 
 JUDGE_SYSTEM = """You decide whether one new piece of evidence bears on a falsifier of an investment thesis. \
 A falsifier is an observable development that would show the thesis is wrong (kill_risk), needs revising \

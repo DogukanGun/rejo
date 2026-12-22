@@ -107,6 +107,7 @@ async def apply(claim_ids: list[int], judge: bool | None = None, thesis_ids: lis
         rel = dict((await s.execute(select(SourceReliability.source_id, SourceReliability.reliability))).all())
         rows = (await s.execute(select(Claim, Source).join(Source, Source.id == Claim.source_id).where(
             Claim.id.in_(claim_ids), Claim.decision.in_(["act", "investigate", "monitor"]),
+            Claim.source_id != "rejo:company-signals",   # matched by metric only, never judged by a model (no spend)
             Claim.status.is_distinct_from("unverified")).order_by(Claim.as_of, Claim.id))).all()
         for t in theses:
             pillars = (await s.scalars(select(Pillar).where(Pillar.thesis_id == t.id).order_by(Pillar.idx))).all()

@@ -107,6 +107,9 @@ def main() -> None:
         from rejo.chain.logos import fetch_all as chain_logos   # missing logos only, at start and then daily
 
         sched.add_job(chain_logos, "interval", hours=24, max_instances=1, coalesce=True, next_run_time=datetime.now(UTC))
+        from rejo.signals.edgar import sync as signals_sync   # SEC ownership filings and 8-K items, no model calls
+
+        sched.add_job(signals_sync, "interval", hours=2, max_instances=1, coalesce=True, next_run_time=datetime.now(UTC))
         sched.start()
         await run_once(steps)
         await asyncio.Event().wait()

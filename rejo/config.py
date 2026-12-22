@@ -72,6 +72,17 @@ class Settings(BaseSettings):
     verify_job_seconds: int = 240
     verify_fresh_days: int = 90                    # a verification this recent with the same scope is reused
 
+    # Company signals (rejo/signals): SEC ownership filings, no model calls. Thresholds of the rules.
+    signals_enabled: bool = True
+    signals_exec_buy_usd: float = 100_000         # a CEO/CFO open-market purchase worth a signal
+    signals_cluster_n: int = 3                    # distinct insiders buying ...
+    signals_cluster_days: int = 30                # ... within this many days ...
+    signals_cluster_min_usd: float = 10_000       # ... each at least this much (drops dividend reinvestment)
+    signals_sale_min_usd: float = 1_000_000       # discretionary sales below this are ignored
+    signals_sale_fraction: float = 0.20           # share of the holding sold
+    signals_sale_multiple: float = 10.0           # times the insider's own 12-month median sale
+    signals_planned_min_usd: float = 20_000_000   # Form 144 without a trading plan
+
     openai_api_key: str | None = None
     embedding_model: str = "text-embedding-3-large"
     embedding_dims: int = 3072

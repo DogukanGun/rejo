@@ -22,6 +22,7 @@ import { ChannelCheck } from "@/components/channel/ChannelCheck";
 import { SupplyTab } from "@/components/supply/SupplyTab";
 import { TransmissionTab } from "@/components/transmission/TransmissionTab";
 import { EarningsPrep } from "@/components/earnings/EarningsPrep";
+import { SignalsTab } from "@/components/signals/SignalsTab";
 
 export function CompanyView({ e: initial, claims: initialClaims, lists, prices, links, diffs }: { e: any; claims: any; lists: any[]; prices: any; links: any; diffs: any[] }) {
   const [e, setE] = useState(initial);
@@ -116,7 +117,7 @@ export function CompanyView({ e: initial, claims: initialClaims, lists, prices, 
       </div>
 
       <Tabs active={tab} onChange={setTab} tabs={[["overview", "Overview"], ["evidence", <>Evidence <span className="num text-muted">{claims.total ?? ""}</span></>],
-        ...(e.ticker ? [["financials", "Financials"], ["channel", "Channel check"], ["earnings", "Earnings"]] as [string, React.ReactNode][] : []), ["notes", "Notes"], ["supply", "Suppliers & customers"], ["transmission", "Transmission"], ["chain", <>Supply chain {diffs.length > 0 && <span className="num text-[var(--warn)]">●</span>}</>], ["theses", <>Theses <span className="num text-muted">{e.theses.length}</span></>], ["markets", "Markets"], ["sources", "Sources"]]} />
+        ...(e.ticker ? [["financials", "Financials"], ["channel", "Channel check"], ["earnings", "Earnings"]] as [string, React.ReactNode][] : []), ["signals", "Signals"], ["notes", "Notes"], ["supply", "Suppliers & customers"], ["transmission", "Transmission"], ["chain", <>Supply chain {diffs.length > 0 && <span className="num text-[var(--warn)]">●</span>}</>], ["theses", <>Theses <span className="num text-muted">{e.theses.length}</span></>], ["markets", "Markets"], ["sources", "Sources"]]} />
 
       {tab === "overview" && (
         <div className="grid gap-4 xl:grid-cols-3">
@@ -144,6 +145,7 @@ export function CompanyView({ e: initial, claims: initialClaims, lists, prices, 
           <div className="h-[560px]"><VTable rows={claims.items} cols={cols} rowKey={(c) => c.id} onPeek={(c) => open(`claim:${c.id}`)} onOpen={(c) => open(`claim:${c.id}`)} /></div>
         </Panel>)}
       {tab === "financials" && e.ticker && <Financials ticker={e.ticker} />}
+      {tab === "signals" && <SignalsTab entityId={e.id} />}
       {tab === "notes" && <CompanyNotes entityId={e.id} />}
       {tab === "supply" && <SupplyTab entityId={e.id} name={e.name} />}
       {tab === "transmission" && <TransmissionTab entityId={e.id} name={e.name} />}

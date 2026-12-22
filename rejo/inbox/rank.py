@@ -138,6 +138,21 @@ async def items(limit: int = 60) -> list[dict]:
                         "open": f"event:{r['event_id']}", "entity_id": r["target_id"],
                         "link_ref": (hop.get("receipt") or {}).get("link"),
                         "corrections": ["wrong_link", "wrong_company"]})
+        # Company signals (insiders, stakes, executive changes) on names that matter to the user.
+        for r in (await s.execute(text("""
+            SELECT g.id, g.kind, g.title, g.detail, g.severity, g.entity_id, g.claim_id, g.item_id, g.created_at,
+                   ARRAY(SELECT x.id FROM entities x WHERE x.id = e.id OR x.cik = e.cik) ids
+            FROM company_signals g JOIN entities e ON e.id = g.entity_id
+            WHERE g.created_at > :since AND g.day > :day AND g.severity >= 2
+            ORDER BY g.severity DESC, g.day DESC LIMIT 200"""), {"since": since, "day": since.date()})).mappings().all():
+            rel, why = _entity_relevance(ctx, r["ids"])
+            if rel < 1.0:
+                continue
+            out.append({"kind": "signal", "ref": f"signal:{r['id']}", "at": r["created_at"], "relevance": rel,
+                        "magnitude": 35 if r["severity"] == 3 else 20, "title": r["title"],
+                        "why": " · ".join(x for x in (r["detail"][:260], why) if x),
+                        "open": f"claim:{r['claim_id']}" if r["claim_id"] else f"item:{r['item_id']}" if r["item_id"] else None,
+                        "claim_id": r["claim_id"], "entity_id": r["entity_id"], "corrections": []})
         # Alerts the user set.
         for r in (await s.execute(text("""
             SELECT ss.id, ss.name, count(*) n, max(h.claim_id) claim_id, max(h.created_at) at

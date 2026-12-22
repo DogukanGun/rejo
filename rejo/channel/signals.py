@@ -44,7 +44,7 @@ async def recent_claims(s, target_id: int, driver_ids: list[int]) -> list[dict]:
         SELECT c.id, c.text, c.as_of, c.score, c.entity_ids, src.name src_name
         FROM claims c JOIN sources src ON src.id = c.source_id
         WHERE c.entity_ids && CAST(:d AS int[]) AND c.created_at > now() - make_interval(days => :days)
-          AND c.decision IN ('act', 'investigate') AND c.source_id NOT IN ('rejo:market-data')
+          AND c.decision IN ('act', 'investigate') AND c.source_id NOT IN ('rejo:market-data','rejo:company-signals')
         ORDER BY c.score DESC NULLS LAST, c.as_of DESC LIMIT :n"""), {"d": driver_ids, "days": DAYS, "n": MAX_CLAIMS})).mappings().all()
     return [dict(r) for r in rows]
 

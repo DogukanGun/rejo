@@ -38,7 +38,7 @@ async def claims() -> dict:
         # a hard-coded layer and are left to their companies' industries.
         r2 = await s.execute(text(f"""UPDATE claims SET stage = CASE {case} END,
                 industries = CASE WHEN 'ai-infrastructure' = ANY(industries) THEN industries ELSE industries || '{{ai-infrastructure}}'::text[] END
-            WHERE stage IS NULL AND cardinality(layers) > 0 AND source_id NOT IN ('rejo:sec-xbrl', 'rejo:market-data')
+            WHERE stage IS NULL AND cardinality(layers) > 0 AND source_id NOT IN ('rejo:sec-xbrl', 'rejo:market-data', 'rejo:company-signals')
               AND (cardinality(industries) = 0 OR 'ai-infrastructure' = ANY(industries))"""))
         r3 = await s.execute(text("""UPDATE claims c SET stage = e.stage FROM entities e
             WHERE c.stage IS NULL AND e.id = c.entity_ids[1] AND e.stage IS NOT NULL"""))

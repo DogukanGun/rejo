@@ -31,6 +31,7 @@ const SECTIONS: [string, NavItem[]][] = [
   ["Markets", [
     { href: "/market", label: "Market map", key: "m" },
     { href: "/companies", label: "Companies", key: "c", also: ["/entities"] },
+    { href: "/signals", label: "Signals", key: "j", badge: "signal.new" },
     { href: "/earnings", label: "Earnings", key: "n" },
     { href: "/analytics", label: "Screener", key: "a" },
     { href: "/watchlists", label: "Watchlists", key: "w", badge: "alert.hit" },
